@@ -69,6 +69,20 @@ Young–Tsai empirical stenosis model. The app **only uses PINN weights that pas
 keeps the lumped-parameter model automatically. Adding CFD data from the Vascular Model Repository
 (`--cfd-csv`, see DATASETS.md) is the way to make it genuinely better than the lumped model.
 
+**Current status (honest):** the PINN's equations are verified exact (a test checks zero residual on
+the analytical Poiseuille solution), but short CPU runs during development (3,000 iterations) did
+**not** pass validation — the network did not learn the stenosis pressure drop. Separated jet flow at
+Re up to 1,000 is a known hard case for PINNs. Things to try, in order:
+1. Train much longer on a GPU (`--iters 50000`) and watch the two validation numbers.
+2. Narrow the problem: in `pinn.py` set `LOG_RE_RANGE = (1.5, 2.5)` and `SEVERITY_RANGE = (0.0, 0.5)`.
+3. Add CFD data with `--cfd-csv` — even a few dozen VMR stenoses anchor the solution.
+4. If it still will not validate, train a data-driven surrogate (e.g. a graph neural network) directly
+   on VMR CFD results instead; the `PINNStenosisModel.gradient()` interface is what the app calls, so
+   any model that implements it can be dropped in.
+
+Until then the lumped model is the engine, and it already gives the right direction and order of
+magnitude for VSD and outflow repairs.
+
 ## Risk models
 
 Only with your own governed, de-identified outcomes data:
