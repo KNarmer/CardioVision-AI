@@ -1,0 +1,17 @@
+# Core backend runtime (no GPU / deep learning needed to run the app).
+# Versions are minimums that were tested together; newer versions should work.
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+pydantic-settings>=2.3
+python-multipart>=0.0.9
+numpy>=1.26
+scipy>=1.12
+scikit-image>=0.23
+trimesh>=4.4
+nibabel>=5.2
+pydicom>=2.4
+pillow>=10.3
+pyyaml>=6.0
+scikit-learn>=1.5
+xgboost>=2.0

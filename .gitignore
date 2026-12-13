@@ -1,0 +1,33 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+
+# --- Node ---
+node_modules/
+frontend/dist/
+
+# --- Data & models (never commit patient data or large weights) ---
+data/raw/
+data/processed/
+data/cases/
+models/*.pt
+models/*.pth
+models/*.json
+!models/README.md
+*.nii
+*.nii.gz
+*.dcm
+
+# --- Secrets ---
+.env
+kaggle.json
+
+# --- OS / editors ---
+.DS_Store
+.idea/
+.vscode/

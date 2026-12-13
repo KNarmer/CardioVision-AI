@@ -1,0 +1,6 @@
+# Deep learning extras: segmentation (MONAI) and the hemodynamic PINN.
+# Install on top of requirements.txt:  pip install -r requirements-ml.txt
+# On Kaggle/Colab these are usually preinstalled except MONAI.
+torch>=2.3
+monai>=1.3
+tqdm>=4.66
