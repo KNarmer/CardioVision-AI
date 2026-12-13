@@ -1,0 +1,33 @@
+# Map each dataset's label values onto the internal HVSMR-2.0 scheme:
+#   1=LV 2=RV 3=LA 4=RA 5=AO 6=PA 7=SVC 8=IVC   (0 = background; anything unmapped -> 0)
+#
+# `verified: true` means the mapping was checked against the dataset's publication.
+# `prepare.py` refuses to use an unverified map until you confirm it with
+# `python -m ml.datasets.prepare inspect ...` and set verified: true.
+
+hvsmr2:
+  description: HVSMR-2.0 (Pace et al., Scientific Data 2024), 60 pediatric CHD CMR scans
+  verified: true
+  map: {1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8}
+  # File pattern inside the extracted release (pick ONE version folder; do not mix):
+  #   pat<N>_<version>.nii.gz  and  pat<N>_<version>_seg.nii.gz
+  image_glob: "**/pat*_{version}.nii.gz"
+  label_suffix: "_seg"
+  default_version: cropped
+
+imagechd:
+  description: ImageCHD (Xu et al., MICCAI 2020), 110 CHD CT scans, 7 substructures incl. myocardium
+  # The paper lists LV, RV, LA, RA, Myo, AO, PA but does not state the integer values.
+  # Many cardiac CT datasets use the MM-WHS convention below. Run `prepare inspect`
+  # on your download and confirm before setting verified: true.
+  verified: false
+  map: {500: 1, 600: 2, 420: 3, 550: 4, 820: 5, 850: 6, 205: 0}
+  image_glob: "**/*image*.nii.gz"
+  label_suffix: null          # set after inspecting the release's naming
+
+mmwhs:
+  description: MM-WHS challenge convention (adult CT/MR), useful for extra pretraining
+  verified: true
+  map: {500: 1, 600: 2, 420: 3, 550: 4, 820: 5, 850: 6, 205: 0}
+  image_glob: "**/*_image.nii.gz"
+  label_suffix: "_label"

@@ -138,7 +138,7 @@ class PINNStenosisModel:
         r0 = g.rvot_ref_radius_mm / 1000.0
         q_peak = q_l_min / 60000.0 * ph.peak_to_mean_flow
         u = q_peak / (math.pi * r0 ** 2)
-        re = ph.blood_density * u * 2 * r0 / ph.blood_viscosity
+        re = ph.blood_density * u * r0 / ph.blood_viscosity  # radius-based, as in training
         sev = float(min(max(1.0 - g.rvot_min_radius_mm / g.rvot_ref_radius_mm, 0.0), SEVERITY_RANGE[1]))
         lr = float(min(max(math.log10(max(re, 1.0)), LOG_RE_RANGE[0]), LOG_RE_RANGE[1]))
         dp_hat = dimensionless_pressure_drop(self.model, sev, lr) - dimensionless_pressure_drop(self.model, 0.0, lr)

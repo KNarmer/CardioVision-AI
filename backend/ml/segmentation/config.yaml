@@ -1,0 +1,16 @@
+# Segmentation training configuration. Command-line flags override these values.
+model:
+  arch: SegResNet
+  init_filters: 16      # 32 for a bigger model if you have the GPU memory
+  dropout_prob: 0.2     # also used for Monte Carlo dropout uncertainty at inference
+roi_size: [96, 96, 96]  # patch size; lower to [64, 64, 64] on small GPUs
+batch_size: 2
+samples_per_volume: 2
+epochs: 300
+learning_rate: 0.0002
+weight_decay: 0.00001
+val_every: 5
+amp: true               # mixed precision on CUDA
+num_workers: 2
+cache_rate: 1.0         # fraction of volumes cached in RAM (lower if you run out of memory)
+seed: 42

@@ -21,8 +21,12 @@ def _resample(data: np.ndarray, zooms: tuple[float, ...], target: float, order: 
 
 
 def nifti_to_volume(img: nib.Nifti1Image, target_spacing: float,
-                    label_img: nib.Nifti1Image | None = None) -> Volume:
-    """Reorient to RAS and resample to isotropic ``target_spacing``."""
+                    label_img: nib.Nifti1Image | None = None, label_dtype=np.uint8) -> Volume:
+    """Reorient to RAS and resample to isotropic ``target_spacing``.
+
+    ``label_dtype``: keep the default uint8 for labels already in the internal scheme;
+    pass np.int32 when raw dataset values (e.g. 500, 820) still need remapping.
+    """
     canon = nib.as_closest_canonical(img)
     zooms = canon.header.get_zooms()[:3]
     data = np.asarray(canon.get_fdata(dtype=np.float32))
@@ -33,11 +37,15 @@ def nifti_to_volume(img: nib.Nifti1Image, target_spacing: float,
     labels = None
     if label_img is not None:
         lcanon = nib.as_closest_canonical(label_img)
-        ldata = np.asarray(lcanon.dataobj).astype(np.int16)
+        ldata = np.asarray(lcanon.dataobj).astype(np.int32)
         if ldata.ndim == 4:
             ldata = ldata[..., 0]
         labels = _resample(ldata, lcanon.header.get_zooms()[:3], target_spacing, order=0)
-        labels = _match_shape(labels, image.shape).astype(np.uint8)
+        labels = _match_shape(labels, image.shape)
+        if label_dtype == np.uint8 and labels.max() > 255:
+            raise ValueError("Label values exceed 255; this label map needs remapping to the "
+                             "internal scheme first (see ml/datasets/prepare.py).")
+        labels = labels.astype(label_dtype)
 
     meta = {"source_spacing_mm": [float(z) for z in zooms], "source_shape": list(data.shape)}
     return Volume(image=image, spacing=target_spacing, labels=labels, meta=meta)
@@ -51,10 +59,11 @@ def _match_shape(arr: np.ndarray, shape: tuple[int, ...]) -> np.ndarray:
     return out
 
 
-def load_nifti_file(path: Path, target_spacing: float, label_path: Path | None = None) -> Volume:
+def load_nifti_file(path: Path, target_spacing: float, label_path: Path | None = None,
+                    label_dtype=np.uint8) -> Volume:
     img = nib.load(str(path))
     lab = nib.load(str(label_path)) if label_path else None
-    return nifti_to_volume(img, target_spacing, lab)
+    return nifti_to_volume(img, target_spacing, lab, label_dtype=label_dtype)
 
 
 def load_dicom_series(folder: Path, target_spacing: float) -> Volume:
