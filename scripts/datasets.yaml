@@ -1,0 +1,72 @@
+# Dataset registry used by scripts/download_datasets.py.
+# Edit freely: add Kaggle mirrors you trust, extra Figshare articles, or direct URLs.
+#
+# Each entry:
+#   method: figshare_collection | figshare_article | kaggle | urls | manual
+#   dest:   folder under data/raw/
+#   license / citation: shown before downloading — you are responsible for complying.
+
+hvsmr2:
+  title: HVSMR-2.0 — whole-heart segmentation in congenital heart disease (60 pediatric CMR)
+  method: figshare_collection
+  collection_id: 7074755          # DOI 10.6084/m9.figshare.c.7074755.v2
+  dest: hvsmr2
+  # Three releases exist (orig / cropped / cropped_norm). Download what you need; train on ONE.
+  include_titles: ["cropped"]     # substrings of article titles to download; [] = everything
+  citation: >-
+    Pace DF et al. HVSMR-2.0: A 3D cardiovascular MR dataset for whole-heart segmentation
+    in congenital heart disease. Scientific Data 11, 721 (2024).
+  license: See the Figshare record; the article is CC BY 4.0.
+  used_for: segmentation (MRI)
+
+hvsmr2_orig:
+  title: HVSMR-2.0 original-FOV release (single Figshare article given in the project notes)
+  method: figshare_article
+  article_id: 25226360
+  dest: hvsmr2
+  citation: Pace DF et al., Scientific Data 2024.
+  license: See the Figshare record.
+  used_for: segmentation (MRI), full field of view
+
+imagechd:
+  title: ImageCHD — 110 CHD CT scans with 7 substructures
+  method: manual
+  dest: imagechd
+  instructions: >-
+    Follow the access instructions in the ImageCHD GitHub repository
+    (XiaoweiXu/ImageCHD-A-3D-Computed-Tomography-Image-Dataset-for-Classification-of-Congenital-Heart-Disease),
+    then extract the files into data/raw/imagechd/. Afterwards run
+    `python -m ml.datasets.prepare inspect --raw ../data/raw/imagechd --dataset imagechd`
+    and confirm the label values in backend/ml/datasets/label_maps.yaml.
+  citation: Xu X et al. ImageCHD. MICCAI 2020.
+  used_for: segmentation (CT)
+
+vmr:
+  title: Vascular Model Repository — patient models with SimVascular CFD results
+  method: urls
+  dest: vmr
+  urls_file: data/raw/vmr/urls.txt   # one model-download URL per line, copied from the VMR gallery
+  instructions: >-
+    In the VMR gallery (vascularmodel.com) filter for pediatric / congenital models
+    (e.g. coarctation, Fontan, pulmonary), use each model's download button, and either
+    save the zips into data/raw/vmr/ yourself or paste their URLs into data/raw/vmr/urls.txt
+    and rerun this script. See docs/DATASETS.md for turning CFD results into PINN training data.
+  citation: Wilson NM et al. The Vascular Model Repository. J Biomech Eng 2013; and the VMR site.
+  used_for: hemodynamics (PINN data term / validation)
+
+heart_library_meshes:
+  title: 3D Heart Library — ready-made CHD heart meshes (STL)
+  method: manual
+  dest: meshes
+  instructions: >-
+    Download STL/OBJ models from the NIH 3D Heart Library collection and put them in
+    data/raw/meshes/. Open them in the app with "Open mesh file" to prototype the viewer
+    and patch tools before your own segmentations exist.
+  used_for: frontend prototyping
+
+# Example Kaggle entry (fill in a dataset slug you have verified):
+# my_kaggle_mirror:
+#   title: Some cardiac dataset on Kaggle
+#   method: kaggle
+#   slug: owner/dataset-name
+#   dest: some_folder
