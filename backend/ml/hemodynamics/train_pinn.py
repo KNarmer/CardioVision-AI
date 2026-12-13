@@ -21,22 +21,8 @@ from pathlib import Path
 import torch
 
 from app.config import get_settings
-from app.services.hemodynamics.pinn import (LOG_RE_RANGE, Z_HALF, StenosisPINN,
-                                            dimensionless_pressure_drop, loss_fn)
-
-
-def poiseuille_drop(log_re: float) -> float:
-    """Analytical dimensionless drop over the domain for a straight tube: 8/Re per unit length."""
-    return 8.0 / (10 ** log_re) * (2 * Z_HALF)
-
-
-def poiseuille_error(model: StenosisPINN) -> float:
-    errs = []
-    for lr in torch.linspace(LOG_RE_RANGE[0], LOG_RE_RANGE[1], 5).tolist():
-        pred = dimensionless_pressure_drop(model, 0.0, lr)
-        ref = poiseuille_drop(lr)
-        errs.append(abs(pred - ref) / ref)
-    return float(sum(errs) / len(errs))
+from app.services.hemodynamics.pinn import (StenosisPINN, loss_fn, passes_validation,
+                                            validation_metrics)
 
 
 def load_cfd(path: Path | None):
@@ -90,17 +76,19 @@ def main(argv=None):
                   f"inlet {float(losses['inlet']):.3e}  ({time.time() - t0:.0f}s)", flush=True)
 
     model.eval().cpu()
-    err = poiseuille_error(model)
-    print(f"Mean relative error vs Poiseuille (severity 0): {err:.1%}")
+    metrics = validation_metrics(model)
+    ok = passes_validation(metrics)
+    print(f"Poiseuille (severity 0) mean relative error: {metrics['poiseuille_rel_error']:.1%}")
+    print(f"Excess drop / Young-Tsai at severity 0.5: {metrics['young_tsai_ratio_min']:.2f}"
+          f" .. {metrics['young_tsai_ratio_max']:.2f}  (pass band 0.4 .. 2.5)")
+    metrics.update(final_loss=history[-1], iters=args.iters, used_cfd_data=cfd is not None, validated=ok)
     out.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"model": model.state_dict(),
-                "config": {"width": args.width, "depth": args.depth},
-                "metrics": {"poiseuille_rel_error": err, "final_loss": history[-1],
-                            "iters": args.iters, "used_cfd_data": cfd is not None}}, out)
+    torch.save({"model": model.state_dict(), "config": {"width": args.width, "depth": args.depth},
+                "metrics": metrics}, out)
     print(f"Saved {out}")
-    if err > 0.25:
-        print("WARNING: error above 25% — train longer before using these weights in the app.")
-    return history, err
+    print("Validation PASSED - the app will use these weights." if ok else
+          "Validation NOT passed - the app keeps using the lumped model. Train longer or add CFD data.")
+    return history, metrics
 
 
 if __name__ == "__main__":

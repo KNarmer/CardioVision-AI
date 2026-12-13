@@ -55,7 +55,9 @@ class StenosisPINN(nn.Module):
         # Mean axial velocity scales as 1/R^2 (mass conservation); the net learns corrections.
         u_z = wall * (2.0 / R ** 2 + raw[..., 0])
         u_r = xi * wall * raw[..., 1]
-        p = raw[..., 2]
+        # Straight-tube Poiseuille pressure (dp/dz = -8/Re) is built in; the network learns
+        # only the stenosis-induced deviation, which is O(1) rather than O(1/Re).
+        p = (8.0 / 10.0 ** log_re) * (Z_HALF - z) + raw[..., 2]
         return u_r, u_z, p
 
 
@@ -127,6 +129,40 @@ def dimensionless_pressure_drop(model: StenosisPINN, severity: float, log_re: fl
     return float(p_in - p_out)
 
 
+def young_tsai_drop(severity: float, log_re: float) -> float:
+    """Dimensionless stenosis pressure drop from the Young & Tsai (1973) empirical model.
+
+    dP / (rho U^2) = Kv / Re_D + (Kt / 2) (A0/A1 - 1)^2,
+    Kv = 32 (La / D0) (A0/A1)^2,  Kt = 1.52,  La ~ 0.83 L + 1.64 D1.
+    Used as an independent order-of-magnitude benchmark, not as ground truth.
+    """
+    area_ratio = 1.0 / (1.0 - severity) ** 2
+    la_over_d0 = 0.83 * (2 * SIGMA / 2) + 1.64 * (1.0 - severity)
+    kv = 32.0 * la_over_d0 * area_ratio ** 2
+    re_d = 2.0 * 10 ** log_re
+    return kv / re_d + 0.5 * 1.52 * (area_ratio - 1.0) ** 2
+
+
+def validation_metrics(model: StenosisPINN) -> dict:
+    """Poiseuille check (s=0) and Young-Tsai comparison (s=0.5) across the Re range."""
+    lrs = torch.linspace(LOG_RE_RANGE[0], LOG_RE_RANGE[1], 5).tolist()
+    pois = []
+    ratios = []
+    for lr in lrs:
+        ref = 8.0 / 10 ** lr * (2 * Z_HALF)
+        pois.append(abs(dimensionless_pressure_drop(model, 0.0, lr) - ref) / ref)
+        excess = dimensionless_pressure_drop(model, 0.5, lr) - dimensionless_pressure_drop(model, 0.0, lr)
+        ratios.append(excess / young_tsai_drop(0.5, lr))
+    return {"poiseuille_rel_error": float(sum(pois) / len(pois)),
+            "young_tsai_ratio_min": float(min(ratios)), "young_tsai_ratio_max": float(max(ratios))}
+
+
+def passes_validation(metrics: dict) -> bool:
+    """The app only uses PINN weights that pass both sanity checks."""
+    return (metrics.get("poiseuille_rel_error", 1e9) < 0.25
+            and 0.4 <= metrics.get("young_tsai_ratio_min", 0) and metrics.get("young_tsai_ratio_max", 1e9) <= 2.5)
+
+
 @dataclass
 class PINNStenosisModel:
     """Drop-in replacement for LumpedStenosisModel when trained weights exist."""
@@ -147,11 +183,13 @@ class PINNStenosisModel:
         return dp, v_peak
 
 
-def load_pinn(path) -> StenosisPINN | None:
+def load_pinn(path, require_validation: bool = True) -> StenosisPINN | None:
     try:
         state = torch.load(path, map_location="cpu", weights_only=True)
     except FileNotFoundError:
         return None
+    if require_validation and not passes_validation(state.get("metrics", {})):
+        return None  # fall back to the lumped model
     cfg = state.get("config", {})
     model = StenosisPINN(width=cfg.get("width", 96), depth=cfg.get("depth", 6))
     model.load_state_dict(state["model"])
