@@ -134,15 +134,19 @@ def load_upload(filename: str, payload: bytes, target_spacing: float,
                 _safe_extract(zf, tmpdir)
             return load_dicom_series(tmpdir, target_spacing)
         if name.endswith(".nii") or name.endswith(".nii.gz"):
-            suffix = ".nii.gz" if name.endswith(".gz") else ".nii"
-            img_path = tmpdir / f"image{suffix}"
+            # Name the temp files by content (gzip magic bytes), not by what the user called them.
+            img_path = tmpdir / f"image{_nifti_suffix(payload)}"
             img_path.write_bytes(payload)
             lab_path = None
             if label_payload:
-                lab_path = tmpdir / "labels.nii.gz"
+                lab_path = tmpdir / f"labels{_nifti_suffix(label_payload)}"
                 lab_path.write_bytes(label_payload)
             return load_nifti_file(img_path, target_spacing, lab_path)
     raise ValueError("Unsupported file type. Upload .nii, .nii.gz, or a .zip of DICOM files.")
+
+
+def _nifti_suffix(payload: bytes) -> str:
+    return ".nii.gz" if payload[:2] == b"\x1f\x8b" else ".nii"
 
 
 def _safe_extract(zf: zipfile.ZipFile, dest: Path) -> None:
