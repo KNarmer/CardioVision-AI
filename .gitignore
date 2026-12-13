@@ -18,6 +18,7 @@ data/cases/
 models/*.pt
 models/*.pth
 models/*.json
+models/risk/
 !models/README.md
 *.nii
 *.nii.gz

@@ -37,6 +37,29 @@ def test_pinn_residuals_finite():
     losses["total"].backward()
 
 
+def test_pinn_operators_exact_for_poiseuille():
+    """A fresh PINN is exactly Poiseuille flow in a straight tube: zero residuals, correct drop."""
+    torch = pytest.importorskip("torch")
+    from app.services.hemodynamics.pinn import Z_HALF, StenosisPINN, dimensionless_pressure_drop, residuals
+    model = StenosisPINN(width=16, depth=2)
+    n = 500
+    xi = torch.rand(n) * 0.98 + 0.01
+    z = (torch.rand(n) * 2 - 1) * Z_HALF
+    cont, mr, mz = residuals(model, xi, z, torch.zeros(n), torch.full((n,), 2.0))
+    for r in (cont, mr, mz):
+        assert float(r.abs().max()) < 1e-5
+    assert dimensionless_pressure_drop(model, 0.0, 2.0) == pytest.approx(8 / 100 * 2 * Z_HALF, rel=1e-4)
+
+
+def test_unvalidated_pinn_is_not_used(tmp_path):
+    torch = pytest.importorskip("torch")
+    from app.services.hemodynamics.pinn import StenosisPINN, load_pinn
+    path = tmp_path / "p.pt"
+    torch.save({"model": StenosisPINN(16, 2).state_dict(), "config": {"width": 16, "depth": 2},
+                "metrics": {"poiseuille_rel_error": 0.9}}, path)
+    assert load_pinn(path) is None  # app falls back to the lumped model
+
+
 def test_segmentation_model_builds():
     pytest.importorskip("monai")
     torch = pytest.importorskip("torch")

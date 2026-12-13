@@ -46,6 +46,11 @@ class StenosisPINN(nn.Module):
             layers += [nn.Linear(width, width), nn.Tanh()]
         layers += [nn.Linear(width, 3)]
         self.net = nn.Sequential(*layers)
+        # Start from the exact straight-tube (Poiseuille) solution: with a zero output layer
+        # the residuals are exactly zero at severity 0 (checked in tests), so training only
+        # has to learn the stenosis-induced correction.
+        nn.init.zeros_(self.net[-1].weight)
+        nn.init.zeros_(self.net[-1].bias)
 
     def forward(self, xi, z, s, log_re):
         x = torch.stack([xi, z / Z_HALF, s / SEVERITY_RANGE[1], log_re - 2.25], dim=-1)
